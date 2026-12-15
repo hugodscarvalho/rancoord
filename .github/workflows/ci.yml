@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, format, types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+      - run: uv lock --check
+      - run: uv sync --all-groups --all-extras
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=rancoord --cov-report=term-missing
+
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: ubuntu-latest
+            python-version: "3.14"
+          - os: ubuntu-latest
+            python-version: "3.15"
+          - os: windows-latest
+            python-version: "3.11"
+          - os: macos-latest
+            python-version: "3.15"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install ${{ matrix.python-version }}
+      - run: uv sync --all-groups --all-extras --python ${{ matrix.python-version }}
+      - run: uv run --python ${{ matrix.python-version }} pytest
+
+  docs-examples:
+    name: Validate documentation examples against real integrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+      - run: uv sync --all-groups --all-extras
+      # Third-party interop packages demonstrated in docs/cookbook.md are
+      # intentionally not RanCoord dependencies; install them ephemerally
+      # to execute the `integration`-marked examples for real instead of
+      # letting them skip on ImportError, as they do in the `quality` job.
+      - run: >
+          uv run --with pandas --with networkx --with scikit-learn
+          --with geopandas --with ortools --with tsplib95
+          pytest tests/docs -m integration -v
+
+  package:
+    name: Build and smoke-test distributions
+    runs-on: ubuntu-latest
+    needs: [quality, test]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+
+      - name: Build sdist and wheel
+        # Built as two separate invocations, not `uv build --no-sources`
+        # (which builds both in one call): that combined path was found to
+        # fail during an internal sdist-extraction step on at least one
+        # platform, while each format individually builds reliably.
+        run: |
+          rm -rf dist
+          uv build --sdist --no-sources
+          uv build --wheel --no-sources
+
+      - name: Inspect distribution contents
+        run: |
+          set -eu
+          wheel=$(ls dist/*.whl)
+          sdist=$(ls dist/*.tar.gz)
+          echo "== wheel contents =="
+          python3 -m zipfile -l "$wheel"
+          echo "== sdist contents =="
+          tar -tzf "$sdist"
+          python3 -m zipfile -l "$wheel" | grep -q "rancoord/py.typed" || (echo "py.typed missing from wheel" && exit 1)
+          python3 -m zipfile -l "$wheel" | grep -qi "tests/" && (echo "tests leaked into wheel" && exit 1) || true
+
+      - name: Install wheel in a clean environment and smoke-test
+        run: |
+          set -eu
+          wheel=$(ls dist/*.whl)
+          uv run --no-project --with "$wheel" python3 -c "
+          import rancoord as rc
+          print('version:', rc.__version__)
+          points = rc.sample_uniform(10, bounds=(0.0, 0.0, 10.0, 10.0), seed=42)
+          assert points.shape == (10, 2)
+          matrix = rc.distance_matrix(points)
+          assert matrix.shape == (10, 10)
+          print('smoke test OK')
+          "
+
+      - name: Build a wheel from the sdist and smoke-test it
+        run: |
+          set -eu
+          sdist=$(ls dist/*.tar.gz)
+          rm -rf /tmp/sdist-build
+          mkdir -p /tmp/sdist-build
+          tar -xzf "$sdist" -C /tmp/sdist-build
+          project_dir=$(find /tmp/sdist-build -maxdepth 1 -mindepth 1 -type d)
+          (cd "$project_dir" && uv build --wheel --no-sources -o /tmp/sdist-build/dist)
+          sdist_wheel=$(ls /tmp/sdist-build/dist/*.whl)
+          uv run --no-project --with "$sdist_wheel" python3 -c "import rancoord; print(rancoord.__version__)"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/

@@ -1,0 +1,146 @@
+name: Release
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+
+      - name: Read version from pyproject.toml
+        id: version
+        run: |
+          version=$(uv version --short)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing version $version"
+
+      - name: Refuse if this version is already tagged
+        run: |
+          if git tag --list "v${{ steps.version.outputs.version }}" | grep -q .; then
+            echo "::error::Tag v${{ steps.version.outputs.version }} already exists."
+            exit 1
+          fi
+
+      - name: Refuse if this version is already on PyPI
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/rancoord/${{ steps.version.outputs.version }}/json")
+          if [ "$status" = "200" ]; then
+            echo "::error::rancoord ${{ steps.version.outputs.version }} is already published on PyPI."
+            exit 1
+          fi
+
+  quality:
+    name: Quality gate
+    needs: [validate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+      - run: uv lock --check
+      - run: uv sync --all-groups --all-extras
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+
+  build:
+    name: Build and smoke-test release artifacts
+    needs: [validate, quality]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+
+      - name: Build sdist and wheel
+        # Two separate invocations; see the matching comment in ci.yml.
+        run: |
+          rm -rf dist
+          uv build --sdist --no-sources
+          uv build --wheel --no-sources
+
+      - name: Verify built artifacts match the validated version
+        run: |
+          set -eu
+          expected="${{ needs.validate.outputs.version }}"
+          ls dist/ | grep -q "rancoord-${expected}-" || (echo "::error::Built wheel does not match version ${expected}" && exit 1)
+          ls dist/ | grep -q "rancoord-${expected}.tar.gz" || (echo "::error::Built sdist does not match version ${expected}" && exit 1)
+
+      - name: Install wheel in a clean environment and smoke-test
+        run: |
+          set -eu
+          wheel=$(ls dist/*.whl)
+          uv run --no-project --with "$wheel" python3 -c "
+          import rancoord as rc
+          assert rc.__version__ == '${{ needs.validate.outputs.version }}'
+          points = rc.sample_uniform(10, bounds=(0.0, 0.0, 10.0, 10.0), seed=42)
+          assert points.shape == (10, 2)
+          print('smoke test OK:', rc.__version__)
+          "
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-dist
+          path: dist/
+          retention-days: 7
+
+  publish:
+    name: Publish to PyPI
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: release-dist
+          path: dist/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Publish via PyPI Trusted Publishing
+        run: uv publish dist/*
+
+  tag-release:
+    name: Create git tag and GitHub release
+    needs: [validate, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: release-dist
+          path: dist/
+      - name: Create tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version="${{ needs.validate.outputs.version }}"
+          git tag "v${version}"
+          git push origin "v${version}"
+          gh release create "v${version}" dist/* \
+            --title "v${version}" \
+            --notes "See CHANGELOG.md for details."

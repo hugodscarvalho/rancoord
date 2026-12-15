@@ -1,0 +1,149 @@
+[project]
+name = "rancoord"
+version = "0.1.0"
+description = "Reproducible spatial coordinate and benchmark-instance generation for routing, location, simulation and spatial research."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Hugo Carvalho", email = "hugodanielsilvacarvalho.hc@gmail.com" },
+]
+maintainers = [
+    { name = "Hugo Carvalho", email = "hugodanielsilvacarvalho.hc@gmail.com" },
+]
+keywords = [
+    "coordinates",
+    "spatial-sampling",
+    "synthetic-data",
+    "reproducibility",
+    "distance-matrix",
+    "geospatial",
+    "operations-research",
+    "benchmarking",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: GIS",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.26",
+    "shapely>=2.1",
+    "geographiclib>=2.0",
+]
+
+[project.optional-dependencies]
+geocoding = ["geopy>=2.4"]
+routing = ["requests>=2.31"]
+visualization = ["folium>=0.15"]
+excel = ["xlsxwriter>=3.1"]
+qmc = ["scipy>=1.15"]
+all = ["rancoord[geocoding,routing,visualization,excel,qmc]"]
+
+[project.urls]
+Homepage = "https://github.com/hugodscarvalho/rancoord"
+Repository = "https://github.com/hugodscarvalho/rancoord"
+Issues = "https://github.com/hugodscarvalho/rancoord/issues"
+Changelog = "https://github.com/hugodscarvalho/rancoord/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+    "hypothesis>=6.112.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",     # pycodestyle / Pyflakes
+    "I",               # isort
+    "B",               # bugbear
+    "UP",              # pyupgrade
+    "SIM",             # simplify
+    "ANN",             # annotations
+    "D",               # pydocstyle
+    "PTH",             # prefer pathlib
+    "EM",              # error messages
+    "PT",              # pytest style
+    "RUF",             # ruff-specific
+    "NPY",             # numpy-specific
+]
+ignore = [
+    "D203",            # conflicts with D211
+    "D213",            # conflicts with D212
+    "ANN401",          # Any is sometimes legitimate for **kwargs
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN", "S101"]
+"src/rancoord/legacy.py" = ["D103"]
+"benchmarks/**" = ["D", "ANN", "E501"]
+"docs/*.py" = ["D", "ANN", "E501"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["rancoord"]
+strict = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+show_error_codes = true
+
+[[tool.mypy.overrides]]
+module = ["shapely.*", "geopy.*", "folium.*", "xlsxwriter.*", "geographiclib.*", "scipy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Deliberately preserves pre-0.1.0 dynamic-typed behavior (e.g. osrm_distance's
+# legacy wrapper can return `{}` instead of a float) for byte-for-byte parity.
+module = ["rancoord.legacy"]
+disallow_any_generics = false
+warn_return_any = false
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra --strict-markers --doctest-modules"
+testpaths = ["tests", "src/rancoord"]
+markers = [
+    "integration: requires optional extras or external services (mocked by default)",
+    "slow: slower statistical/property tests",
+    "network: performs a real network call; skipped unless explicitly enabled",
+]
+
+[tool.coverage.run]
+source = ["rancoord"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
