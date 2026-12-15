@@ -18,13 +18,33 @@ if TYPE_CHECKING:
     import folium
 
 
-def plot_coordinates(points: ArrayLike, *, zoom: int = 11) -> folium.Map:
+#: Default basemap tile provider for `plot_coordinates`. OpenStreetMap's
+#: standard tile layer requires no API key or account, unlike Folium's
+#: previous default ("CartoDB positron"), which now needs a registered
+#: CartoDB API key and emits a `FutureWarning` without one.
+DEFAULT_TILES = "OpenStreetMap"
+
+
+def plot_coordinates(
+    points: ArrayLike,
+    *,
+    zoom: int = 11,
+    tiles: str = DEFAULT_TILES,
+    attr: str | None = None,
+) -> folium.Map:
     """Plot `(latitude, longitude)` points on an interactive Folium map.
 
     Args:
         points: `(n, 2)` array-like of `(latitude, longitude)` points in
             degrees.
         zoom: Initial zoom level.
+        tiles: Basemap tile provider, forwarded to `folium.Map`. Accepts
+            any value Folium itself accepts: a built-in provider name
+            (e.g. `"OpenStreetMap"`, the default), or a custom XYZ tile
+            URL template. Using a custom URL template requires `attr`.
+        attr: Attribution string for a custom `tiles` URL template.
+            Required by Folium when `tiles` is a URL rather than a
+            built-in provider name; ignored otherwise.
 
     Returns:
         A `folium.Map` centered on the mean of `points`, with one marker
@@ -62,7 +82,8 @@ def plot_coordinates(points: ArrayLike, *, zoom: int = 11) -> folium.Map:
     map_ = folium_module.Map(
         location=[center[0], center[1]],
         zoom_start=zoom,
-        tiles="CartoDB positron",
+        tiles=tiles,
+        attr=attr,
     )
     for lat, lon in arr:
         folium_module.Marker([lat, lon]).add_to(map_)

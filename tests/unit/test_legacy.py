@@ -57,6 +57,15 @@ def test_legacy_plot_coordinates_without_saving(tmp_path, monkeypatch):
     assert not (tmp_path / "maps").exists()
 
 
+def test_legacy_plot_coordinates_default_tiles_are_credential_free(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.warns(DeprecationWarning, match="plot_coordinates"):
+        map_ = legacy.plot_coordinates([38.7, 41.1], [-9.1, -8.6], save=False)
+    html = map_.get_root().render().lower()
+    assert "openstreetmap" in html
+    assert "cartodb" not in html
+
+
 def test_legacy_plot_coordinates_missing_dependency_message(monkeypatch):
     import sys
 

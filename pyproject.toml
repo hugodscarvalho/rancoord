@@ -1,6 +1,6 @@
 [project]
 name = "rancoord"
-version = "0.1.0"
+version = "0.1.1"
 description = "Reproducible spatial coordinate and benchmark-instance generation for routing, location, simulation and spatial research."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -65,6 +65,11 @@ dev = [
     "pytest>=8.3.0",
     "pytest-cov>=6.0.0",
     "hypothesis>=6.112.0",
+]
+examples = [
+    "matplotlib>=3.8",
+    "nbclient>=0.10",
+    "ipykernel>=6.29",
 ]
 
 [build-system]

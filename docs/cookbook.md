@@ -2,6 +2,8 @@
 
 Task-oriented recipes. Each is directly executable against the installed package. `rc` is `import rancoord as rc` throughout.
 
+New to RanCoord? [`examples/getting_started.ipynb`](../examples/getting_started.ipynb) is a guided, narrative introduction; come back here once you know which task you're solving.
+
 ## Operations research and logistics
 
 ### Generate a uniform TSP instance

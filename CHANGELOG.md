@@ -4,7 +4,41 @@ All notable changes to this project are documented in this file. The format is b
 
 Releases before 0.1.0 (0.0.4–0.0.6 on PyPI) predate this changelog and are not reconstructed here; see the compatibility notes below for what carried forward from them.
 
-## [0.1.0] — Unreleased
+## [0.1.1] — Unreleased
+
+### Added
+
+- A canonical example notebook, `examples/getting_started.ipynb`: a guided, executable
+  walkthrough from first generated coordinates through every modern sampling strategy,
+  geometry-constrained sampling, a small geographic workflow, distance computation, an
+  applied facility-location benchmark, export, and reproducibility. See
+  `examples/README.md` for how to run it. Executed end-to-end in CI on its default,
+  fully offline path.
+- `plot_coordinates` gained `tiles`/`attr` parameters for choosing a custom Folium
+  basemap tile provider.
+- An `examples` dependency group (`matplotlib`, `nbclient`, `ipykernel`) for executing
+  and validating the notebook; not required to install or use the package itself.
+
+### Fixed
+
+- `plot_coordinates`'s default basemap, `"CartoDB positron"`, now requires a registered
+  CartoDB API key in current Folium/xyzservices versions and emits a warning without
+  one. The default is now `"OpenStreetMap"`, which needs no credentials;
+  `rancoord.legacy.plot_coordinates` is updated the same way, since the original default
+  no longer renders tiles at all rather than preserving a once-working behavior.
+- `haversine_distance` raised `ValueError: math domain error` for a small set of
+  near-antipodal point pairs: floating-point rounding could push the formula's
+  intermediate value a few ULP past the mathematically valid `[0, 1]` range before
+  `asin`, which `pairwise_distances`'/`distance_matrix`'s vectorized path already
+  guarded against but the scalar function did not. The scalar path now clamps the same
+  way, matching the vectorized behavior.
+- `osrm_distance` raised a raw `KeyError` instead of the documented `OSRMError` when
+  OSRM returned a syntactically valid but structurally malformed response (e.g. a route
+  missing its `distance` field), and silently treated any `unit` other than `"mi"` as
+  kilometers instead of raising `ValueError`, unlike every other distance function in
+  the package. Both are now consistent with the rest of `rancoord.distances`.
+
+## [0.1.0] — 2026-12-15
 
 ### Added
 

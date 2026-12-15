@@ -24,6 +24,10 @@ for a specific, stated reason:
   silently disable these checks; `ValueError` cannot be disabled this way.
 * `osrm_distance` sends an explicit 10-second request `timeout`; the
   original had none and could hang indefinitely on an unresponsive server.
+* `plot_coordinates` defaults to the `"OpenStreetMap"` basemap instead of
+  the original's `"CartoDB positron"`; CartoDB's basemaps now require a
+  registered API key, so the original default no longer renders tiles
+  without one.
 
 Everything else -- including `vincenty_distance`'s known non-convergence
 on some near-antipodal pairs (returning `None`), and `nominatim_geocoder`
@@ -196,7 +200,7 @@ def plot_coordinates(
     avg_lat = sum(lat) / len(lat)
     avg_lon = sum(lon) / len(lon)
     date = datetime.now().strftime("%d%m%Y_%H%M%S")
-    map_ = folium_module.Map(location=[avg_lat, avg_lon], zoom_start=zoom, tiles="CartoDB positron")
+    map_ = folium_module.Map(location=[avg_lat, avg_lon], zoom_start=zoom, tiles="OpenStreetMap")
     for point_lat, point_lon in zip(lat, lon, strict=True):
         folium_module.Marker([point_lat, point_lon]).add_to(map_)
     if save:

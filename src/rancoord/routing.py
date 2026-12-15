@@ -46,10 +46,11 @@ def osrm_distance(
 
     Raises:
         ImportError: If `requests` is not installed.
-        ValueError: If a latitude is outside `[-90, 90]` or a value is
-            non-finite.
-        OSRMError: If the HTTP request fails, times out, or OSRM returns
-            no route.
+        ValueError: If a latitude is outside `[-90, 90]`, a value is
+            non-finite, or `unit` is invalid.
+        OSRMError: If the HTTP request fails, times out, OSRM returns no
+            route, or the response is not a well-formed OSRM route
+            response.
 
     Example:
         >>> import rancoord as rc
@@ -63,6 +64,10 @@ def osrm_distance(
             "Install it with `pip install rancoord[routing]`."
         )
         raise ImportError(msg) from exc
+
+    if unit not in ("km", "mi"):
+        msg = f"`unit` must be 'km' or 'mi', got {unit!r}."
+        raise ValueError(msg)
 
     lat1, lon1 = point1
     lat2, lon2 = point2
@@ -78,13 +83,25 @@ def osrm_distance(
         msg = f"OSRM request to {base_url!r} failed: {exc}"
         raise OSRMError(msg) from exc
 
-    payload = response.json()
-    if payload.get("code") != "Ok" or not payload.get("routes"):
-        reason = payload.get("message", payload.get("code"))
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        msg = f"OSRM response from {base_url!r} was not valid JSON: {exc}"
+        raise OSRMError(msg) from exc
+
+    if not isinstance(payload, dict) or payload.get("code") != "Ok" or not payload.get("routes"):
+        reason = (
+            payload.get("message", payload.get("code")) if isinstance(payload, dict) else payload
+        )
         msg = f"OSRM returned no route for {point1} -> {point2}: {reason}"
         raise OSRMError(msg)
 
-    meters = float(payload["routes"][0]["distance"])
+    try:
+        meters = float(payload["routes"][0]["distance"])
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        msg = f"OSRM response from {base_url!r} had an unexpected route structure: {exc}"
+        raise OSRMError(msg) from exc
+
     km = meters / 1000.0
     if unit == "mi":
         return round(km * MILES_PER_KILOMETER, 3)

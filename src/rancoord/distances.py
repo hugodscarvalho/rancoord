@@ -119,7 +119,12 @@ def haversine_distance(
     dlon = lon2_r - lon1_r
     dlat = lat2_r - lat1_r
     a = sin(dlat / 2) ** 2 + cos(lat1_r) * cos(lat2_r) * sin(dlon / 2) ** 2
-    central_angle = 2 * asin(sqrt(a))
+    # For near-antipodal pairs, floating-point rounding can push `a` a few ULP
+    # past 1.0, which `sqrt` does not always round back down; an unclamped
+    # value then makes `asin` raise "math domain error". `pairwise_distances`
+    # already clips the vectorized equivalent (`h`) to [0, 1] for the same
+    # reason, so this mirrors that bound exactly rather than only the upper one.
+    central_angle = 2 * asin(sqrt(min(max(a, 0.0), 1.0)))
     km = EARTH_RADIUS_KM * central_angle
     return round(float(_convert_km(km, unit)), 3)
 
