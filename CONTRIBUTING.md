@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for considering a contribution to RanCoord.
+Thanks for considering a contribution to RanCoord. Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Setup
 
