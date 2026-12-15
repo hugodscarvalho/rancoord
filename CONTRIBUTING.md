@@ -46,6 +46,16 @@ New functionality needs tests in the matching layer:
 
 Statistical tests must use a fixed seed and a tolerance wide enough to be non-flaky — don't assert on an exact p-value or an exact random draw.
 
+## Example notebook
+
+`examples/getting_started.ipynb` is executed end-to-end in CI (offline, deterministic path
+only). After changing it, regenerate its outputs and check it still runs clean:
+
+```sh
+uv sync --group examples --all-extras
+uv run jupyter execute --timeout=120 examples/getting_started.ipynb --inplace
+```
+
 ## Commit / PR style
 
 Keep commits focused. Describe *why* a change was made in the PR description, not just what changed (the diff already shows that).

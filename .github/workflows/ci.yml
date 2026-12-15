@@ -79,6 +79,20 @@ jobs:
           --with geopandas --with ortools --with tsplib95
           pytest tests/docs -m integration -v
 
+  notebook:
+    name: Execute the canonical example notebook
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+      - run: uv sync --all-groups --all-extras
+      # Default execution path is offline and deterministic; the notebook's
+      # two optional network cells are opt-in and skipped here.
+      - run: uv run jupyter execute --timeout=120 examples/getting_started.ipynb
+
   package:
     name: Build and smoke-test distributions
     runs-on: ubuntu-latest

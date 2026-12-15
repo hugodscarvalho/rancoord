@@ -10,6 +10,7 @@ from rancoord import (
     pairwise_distances,
     sample_uniform,
 )
+from rancoord.distances import EARTH_RADIUS_KM
 
 LISBON = (38.7223, -9.1393)
 PORTO = (41.1579, -8.6291)
@@ -30,6 +31,23 @@ def test_haversine_distance_zero_for_identical_points():
 def test_haversine_rejects_invalid_latitude():
     with pytest.raises(ValueError, match="-90, 90"):
         haversine_distance((91.0, 0.0), (0.0, 0.0))
+
+
+def test_haversine_distance_handles_near_antipodal_points():
+    # For this pair, the haversine intermediate value `a` overshoots 1.0 by a
+    # few ULP due to floating-point rounding; `sqrt(a)` does not always
+    # round back down, so an unclamped `asin(sqrt(a))` raises "math domain
+    # error" instead of returning the (correct, near-half-circumference)
+    # distance.
+    point1 = (58.771134607318544, -141.40613226929068)
+    point2 = (-58.77113460724238, 38.593867730423845)
+    result = haversine_distance(point1, point2)
+    assert result == pytest.approx(20015.114, abs=0.01)
+
+
+def test_haversine_distance_exactly_antipodal_points():
+    result = haversine_distance((0.0, 0.0), (0.0, 180.0))
+    assert result == pytest.approx(np.pi * EARTH_RADIUS_KM, abs=0.01)
 
 
 def test_haversine_unit_conversion_consistent():

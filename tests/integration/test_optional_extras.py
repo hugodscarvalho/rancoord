@@ -144,6 +144,45 @@ def test_osrm_distance_raises_osrm_error_on_request_exception(monkeypatch):
         rc.osrm_distance((38.7, -9.1), (41.1, -8.6))
 
 
+def test_osrm_distance_rejects_invalid_unit():
+    with pytest.raises(ValueError, match="unit"):
+        rc.osrm_distance((38.7, -9.1), (41.1, -8.6), unit="miles")  # type: ignore[arg-type]
+
+
+def test_osrm_distance_raises_osrm_error_on_malformed_route_structure(monkeypatch):
+    # A response with code "Ok" and a non-empty `routes` list, but missing
+    # the `distance` field a conforming OSRM response always has, must
+    # surface as the documented `OSRMError`, not a raw `KeyError`.
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"code": "Ok", "routes": [{}]}
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: FakeResponse())
+    with pytest.raises(OSRMError, match="unexpected route structure"):
+        rc.osrm_distance((38.7, -9.1), (41.1, -8.6))
+
+
+def test_osrm_distance_raises_osrm_error_on_invalid_json(monkeypatch):
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            msg = "Expecting value"
+            raise ValueError(msg)
+
+    import requests
+
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: FakeResponse())
+    with pytest.raises(OSRMError, match="not valid JSON"):
+        rc.osrm_distance((38.7, -9.1), (41.1, -8.6))
+
+
 def test_osrm_distance_raises_osrm_error_on_no_route(monkeypatch):
     class FakeResponse:
         def raise_for_status(self):
@@ -181,6 +220,37 @@ def test_plot_coordinates_rejects_empty_points():
 def test_plot_coordinates_rejects_out_of_range_latitude():
     with pytest.raises(ValueError, match="-90, 90"):
         rc.plot_coordinates([(95.0, -8.1)])
+
+
+def test_plot_coordinates_default_tiles_are_credential_free():
+    # CartoDB's basemaps (the previous default) now require a registered
+    # API key; OpenStreetMap's standard tile layer does not. This never
+    # downloads a live tile -- it only inspects the tile URL template
+    # Folium embeds in the map's rendered HTML.
+    map_ = rc.plot_coordinates([(38.7, -9.1), (41.1, -8.6)])
+    html = map_.get_root().render().lower()
+    assert "openstreetmap" in html
+    assert "cartodb" not in html
+
+
+def test_plot_coordinates_accepts_custom_tile_provider():
+    map_ = rc.plot_coordinates(
+        [(38.7, -9.1)],
+        tiles="https://tiles.example.org/{z}/{x}/{y}.png",
+        attr="Example Attribution",
+    )
+    html = map_.get_root().render()
+    assert "tiles.example.org" in html
+    assert "Example Attribution" in html
+
+
+def test_plot_coordinates_marker_placement_matches_input_order():
+    points = [(38.7, -9.1), (41.1, -8.6)]
+    map_ = rc.plot_coordinates(points)
+    markers = [child for child in map_._children.values() if child.__class__.__name__ == "Marker"]
+    assert len(markers) == len(points)
+    rendered_locations = sorted((m.location[0], m.location[1]) for m in markers)
+    assert rendered_locations == sorted(points)
 
 
 def test_save_xlsx_missing_dependency_message(monkeypatch, tmp_path):

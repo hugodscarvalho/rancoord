@@ -51,6 +51,8 @@ matrix = rc.distance_matrix(points, metric="euclidean")
 rc.save_csv(points, "points.csv")
 ```
 
+For a guided, executable walkthrough of sampling strategies, geometry-constrained sampling, distance computation and a full benchmark-generation workflow, see [`examples/getting_started.ipynb`](examples/getting_started.ipynb).
+
 ## Sampling methods
 
 All sampling functions are coordinate-system agnostic: they operate on plain `(x, y)` pairs and return a `(n, 2)` NumPy array. If your `bounds`/`polygon` represent `(longitude, latitude)`, the output columns are `(longitude, latitude)` in that order — RanCoord never silently reorders your coordinates.
@@ -130,6 +132,7 @@ TSP/VRP instance generation (with TSPLIB export), facility-location and p-median
 
 | Page | Covers |
 |---|---|
+| [`examples/getting_started.ipynb`](examples/getting_started.ipynb) | Guided, executable walkthrough from first coordinates to a full benchmark workflow |
 | [`docs/sampling.md`](docs/sampling.md) | Every sampling method, which to choose, and why they differ |
 | [`docs/distances.md`](docs/distances.md) | Every distance metric, accuracy, units, and performance |
 | [`docs/geospatial.md`](docs/geospatial.md) | Bounding boxes vs. administrative boundaries, coordinate conventions, antimeridian handling |
