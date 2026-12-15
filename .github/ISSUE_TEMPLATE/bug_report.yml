@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in RanCoord isn't behaving as documented.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: RanCoord version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version and OS
+      placeholder: "3.12 on macOS 15"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Smallest possible code snippet. For sampling bugs, include the generator name, `seed`, and all parameters used.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behavior
+    validations:
+      required: true

@@ -1,0 +1,17 @@
+name: Feature request
+description: Propose new functionality within RanCoord's scope (spatial sampling, distances, export — not routing/GIS/optimization).
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Research or engineering use case
+      description: What are you trying to do, and why doesn't the existing API cover it?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API
+      description: Sketch the function signature you'd expect, if you have one in mind.
+      render: python
